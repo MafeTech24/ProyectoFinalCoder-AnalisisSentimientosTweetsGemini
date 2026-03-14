@@ -1,0 +1,670 @@
+{
+  "name": "ProyectoFinalCoder-Análisis de Sentimiento de Tweets (Gemini)",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs",
+          "mode": "list",
+          "cachedResultName": "Tweets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Tweets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs/edit#gid=0"
+        },
+        "includeInOutput": "both",
+        "options": {}
+      },
+      "id": "caeac6cd-48cc-46d7-822e-fbd66838b1dc",
+      "name": "Google Sheets Trigger",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1328,
+        144
+      ],
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "DWDDGVQTD0BUxx8V",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "tweet_texto",
+              "value": "={{ $json.tweet_texto || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "tweet_id",
+              "value": "={{ $json.tweet_id || $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "procesado_en",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "84f33eb7-9c35-4d82-9752-6c725d612934",
+      "name": "Normalizar Datos",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1104,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.tweet_texto }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a33f9f7a-f1d3-4c46-a5dc-f75a1db4b378",
+      "name": "Tweet no vacío?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyAeKjbzBKtEZFMEzezkijK307Z0SSjgs70",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"text\": \"Eres un clasificador de sentimiento preciso. Analizas tweets de negocios. Responde ÚNICAMENTE con JSON válido sin texto extra: {\\\"sentiment\\\":\\\"POSITIVO\\\",\\\"score\\\":0.95} donde sentiment es POSITIVO, NEGATIVO o NEUTRAL en mayúsculas y score entre 0 y 1.\\n\\nClasifica este tweet: Pedí hace 15 días y el producto llegó roto. El servicio al cliente no responde. Pésima experiencia, no lo recomiendo.\"\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0,\n    \"maxOutputTokens\": 100\n  }\n}",
+        "options": {}
+      },
+      "id": "cdde89ba-3122-4503-af14-e0b560a95562",
+      "name": "LLM 1 — Clasificador (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -656,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extraer texto de la respuesta de Gemini\nconst body = $input.first().json;\nconst rawResponse = body?.candidates?.[0]?.content?.parts?.[0]?.text || '';\n\nlet parsed;\ntry {\n  const cleaned = rawResponse.replace(/```json|```/g, '').trim();\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  // Fallback: buscar palabras clave\n  const upper = rawResponse.toUpperCase();\n  if (upper.includes('NEGATIVO')) {\n    parsed = { sentiment: 'NEGATIVO', score: 0.7 };\n  } else if (upper.includes('POSITIVO')) {\n    parsed = { sentiment: 'POSITIVO', score: 0.7 };\n  } else {\n    parsed = { sentiment: 'NEUTRAL', score: 0.5 };\n  }\n}\n\n// Validar valores permitidos\nconst valid = ['POSITIVO', 'NEGATIVO', 'NEUTRAL'];\nif (!valid.includes(parsed.sentiment)) {\n  parsed.sentiment = 'NEUTRAL';\n  parsed.score = 0;\n  parsed.error = 'Valor inesperado, fallback a NEUTRAL';\n}\n\n// Recuperar datos del tweet del nodo Normalizar Datos\nconst tweetData = $('Normalizar Datos').first().json;\n\nreturn {\n  tweet_texto: tweetData.tweet_texto,\n  tweet_id: tweetData.tweet_id,\n  procesado_en: tweetData.procesado_en,\n  sentiment: parsed.sentiment,\n  confidence_score: parsed.score,\n  llm1_raw: rawResponse,\n  llm1_parse_error: parsed.error || null\n};"
+      },
+      "id": "c5979bcd-e47a-4713-9353-a16d79496bb4",
+      "name": "Parsear Clasificación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.sentiment }}",
+              "rightValue": "NEGATIVO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b665a6f2-36f9-4b21-85d9-d04affedf1bc",
+      "name": "¿Es NEGATIVO?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyAeKjbzBKtEZFMEzezkijK307Z0SSjgs70",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"text\": \"Responde SOLO con JSON válido, sin explicaciones:\\n{\\\"summary\\\":\\\"resumen breve\\\",\\\"reasons\\\":[\\\"razon1\\\",\\\"razon2\\\"],\\\"urgency\\\":\\\"ALTA\\\",\\\"draft_response\\\":\\\"respuesta corta\\\"}\\n\\nTweet negativo: {{ $json.tweet_texto }}\"\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0.3,\n    \"maxOutputTokens\": 2000\n  }\n}",
+        "options": {}
+      },
+      "id": "d3cf9b0f-3ced-4524-8243-b173634bd18e",
+      "name": "LLM 2A — Analizador NEGATIVO (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyAeKjbzBKtEZFMEzezkijK307Z0SSjgs70",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"text\": \"Responde SOLO con JSON válido, sin explicaciones:\\n{\\\"summary\\\":\\\"resumen breve\\\",\\\"highlights\\\":[\\\"punto1\\\",\\\"punto2\\\"],\\\"draft_response\\\":\\\"respuesta corta\\\",\\\"action\\\":\\\"accion\\\"}\\n\\nTweet positivo: {{ $json.tweet_texto }}\"\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0.4,\n    \"maxOutputTokens\": 2000\n  }\n}",
+        "options": {}
+      },
+      "id": "5446fadc-b4cd-4eb4-bd21-d6a69b449015",
+      "name": "LLM 2B — Analizador POSITIVO (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json;\nconst rawResponse = body?.candidates?.[0]?.content?.parts?.[0]?.text || '';\n\nlet analysis;\ntry {\n  const cleaned = rawResponse.replace(/```json|```/g, '').trim();\n  analysis = JSON.parse(cleaned);\n} catch (e) {\n  analysis = {\n    summary: 'No se pudo parsear la respuesta del LLM.',\n    reasons: ['Error de parseo'],\n    urgency: 'MEDIA',\n    draft_response: 'Lamentamos tu experiencia. Por favor contáctanos para ayudarte.'\n  };\n}\n\nconst prev = $('Parsear Clasificación').first().json;\nreturn {\n  ...prev,\n  analysis_summary: analysis.summary,\n  analysis_reasons: Array.isArray(analysis.reasons) ? analysis.reasons.join(' | ') : String(analysis.reasons),\n  analysis_urgency: analysis.urgency || 'MEDIA',\n  draft_response: analysis.draft_response,\n  rama: 'NEGATIVO'\n};"
+      },
+      "id": "291d1f51-bcf5-4565-87e8-ec19f4728a27",
+      "name": "Parsear Análisis NEGATIVO",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json;\nconst rawResponse = body?.candidates?.[0]?.content?.parts?.[0]?.text || '';\n\nlet analysis;\ntry {\n  // Limpiar markdown fences\n  let cleaned = rawResponse.replace(/```json|```/g, '').trim();\n  \n  // Extraer solo el objeto JSON si hay texto antes/después\n  const jsonMatch = cleaned.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    cleaned = jsonMatch[0];\n  }\n  \n  analysis = JSON.parse(cleaned);\n} catch (e) {\n  analysis = {\n    summary: 'No se pudo parsear la respuesta del LLM.',\n    highlights: ['Error de parseo'],\n    draft_response: '¡Gracias por tu comentario! Nos alegra tu experiencia.',\n    action: 'Responder manualmente'\n  };\n}\n\nconst prev = $('Parsear Clasificación').first().json;\nreturn {\n  ...prev,\n  analysis_summary: analysis.summary,\n  analysis_highlights: Array.isArray(analysis.highlights) ? analysis.highlights.join(' | ') : String(analysis.highlights),\n  draft_response: analysis.draft_response,\n  analysis_action: analysis.action,\n  rama: 'POSITIVO'\n};"
+      },
+      "id": "3aabb2b9-9ed3-4f91-a293-c4fb05d4a078",
+      "name": "Parsear Análisis POSITIVO",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "=clasesaluraia@gmail.com",
+        "subject": "=🚨 [ALERTA NEGATIVO] Tweet detectado — Urgencia: {{ $json.analysis_urgency }}",
+        "message": "=<!DOCTYPE html><html><body style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;\"><div style=\"background:#c0392b;padding:20px;border-radius:8px 8px 0 0;\"><h2 style=\"color:white;margin:0;\">🚨 Tweet NEGATIVO Detectado</h2><p style=\"color:#fadbd8;margin:5px 0 0;\">Requiere atención del equipo de Community Management</p></div><div style=\"border:1px solid #e74c3c;border-top:none;padding:20px;border-radius:0 0 8px 8px;\"><h3 style=\"color:#c0392b;\">Tweet Original</h3><blockquote style=\"border-left:4px solid #c0392b;padding:10px 15px;background:#fdecea;margin:0;\">{{ $json.tweet_texto }}</blockquote><h3 style=\"color:#2c3e50;\">Resumen del análisis</h3><p>{{ $json.analysis_summary }}</p><h3 style=\"color:#2c3e50;\">Causas identificadas</h3><p>{{ $json.analysis_reasons }}</p><div style=\"background:#fef9c3;border:1px solid #f1c40f;padding:15px;border-radius:6px;margin:15px 0;\"><strong>⚡ Urgencia: {{ $json.analysis_urgency }}</strong> | <strong>Confianza: {{ $json.confidence_score }}</strong></div><h3 style=\"color:#2c3e50;\">💬 Respuesta sugerida para CM</h3><div style=\"background:#eaf6ff;border:1px solid #3498db;padding:15px;border-radius:6px;\">{{ $json.draft_response }}</div><hr style=\"margin:20px 0;\"><p style=\"color:#7f8c8d;font-size:12px;\">MafeTech Automation | {{ $json.procesado_en }}</p></div></body></html>",
+        "options": {}
+      },
+      "id": "3cffe756-73d1-48b7-9a6e-c2b66478a93f",
+      "name": "Email Alerta NEGATIVO",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        448,
+        0
+      ],
+      "webhookId": "ffc93325-2482-484c-90f8-2dfef35ed94f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "J6aMjmdG5qLhg6mY",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "clasesaluraia@gmail.com",
+        "subject": "=✅ [POSITIVO] Tweet favorable — Acción sugerida: {{ $json.analysis_action }}",
+        "message": "=<!DOCTYPE html><html><body style=\"font-family:Arial,sans-serif;max-width:600px;margin:0 auto;\"><div style=\"background:#27ae60;padding:20px;border-radius:8px 8px 0 0;\"><h2 style=\"color:white;margin:0;\">✅ Tweet POSITIVO Detectado</h2><p style=\"color:#d5f5e3;margin:5px 0 0;\">Oportunidad para amplificar tu marca</p></div><div style=\"border:1px solid #2ecc71;border-top:none;padding:20px;border-radius:0 0 8px 8px;\"><h3 style=\"color:#27ae60;\">Tweet Original</h3><blockquote style=\"border-left:4px solid #27ae60;padding:10px 15px;background:#eafaf1;margin:0;\">{{ $json.tweet_texto }}</blockquote><h3 style=\"color:#2c3e50;\">Resumen</h3><p>{{ $json.analysis_summary }}</p><h3 style=\"color:#2c3e50;\">Puntos destacados</h3><p>{{ $json.analysis_highlights }}</p><div style=\"background:#eaf6ff;border:1px solid #3498db;padding:15px;border-radius:6px;margin:15px 0;\"><strong>📌 Acción: {{ $json.analysis_action }}</strong></div><h3 style=\"color:#2c3e50;\">💬 Respuesta sugerida</h3><div style=\"background:#eafaf1;border:1px solid #27ae60;padding:15px;border-radius:6px;\">{{ $json.draft_response }}</div><hr style=\"margin:20px 0;\"><p style=\"color:#7f8c8d;font-size:12px;\">MafeTech Automation | {{ $json.procesado_en }}</p></div></body></html>",
+        "options": {}
+      },
+      "id": "e99b9ecf-2809-4fc3-9501-73435e67922b",
+      "name": "Email Notif POSITIVO",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        448,
+        208
+      ],
+      "webhookId": "0003aa3f-4518-482f-8d5e-8718c9fb28da",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "mg3pLfQB853x1mUN",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Log_Resultados",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tweet_id": "={{ $json.tweet_id }}",
+            "tweet_texto": "={{ $json.tweet_texto }}",
+            "sentiment": "={{ $json.sentiment }}",
+            "confidence_score": "={{ $json.confidence_score }}",
+            "analysis_summary": "={{ $json.analysis_summary }}",
+            "rama": "={{ $json.rama }}",
+            "draft_response": "={{ $json.draft_response }}",
+            "procesado_en": "={{ $json.procesado_en }}",
+            "email_enviado": "SI"
+          }
+        },
+        "options": {}
+      },
+      "id": "86ab1783-3aaa-46b4-a694-e79ada986051",
+      "name": "Log Negativo en Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "enhIhlJivjvpbZiD",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "=https://docs.google.com/spreadsheets/d/1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs/edit?gid=164626405#gid=164626405",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 164626405,
+          "mode": "list",
+          "cachedResultName": "Log_Resultados",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs/edit#gid=164626405"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "procesado_en": "={{ $('Parsear Análisis POSITIVO').item.json.procesado_en }}",
+            "email_enviado": "SI",
+            "tweet_id": "={{ $('Parsear Análisis POSITIVO').item.json.tweet_id }}",
+            "tweet_texto": "={{ $('Parsear Análisis POSITIVO').item.json.tweet_texto }}",
+            "sentiment": "={{ $('Parsear Análisis POSITIVO').item.json.sentiment }}",
+            "confidence_score": "={{ $('Parsear Análisis POSITIVO').item.json.confidence_score }}",
+            "analysis_summary": "={{ $('Parsear Análisis POSITIVO').item.json.analysis_summary }}",
+            "rama": "={{ $('Parsear Análisis POSITIVO').item.json.rama }}",
+            "draft_response": "={{ $('Parsear Análisis POSITIVO').item.json.draft_response }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "tweet_id",
+              "displayName": "tweet_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tweet_texto",
+              "displayName": "tweet_texto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "confidence_score",
+              "displayName": "confidence_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "analysis_summary",
+              "displayName": "analysis_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rama",
+              "displayName": "rama",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_response",
+              "displayName": "draft_response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "procesado_en",
+              "displayName": "procesado_en",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_enviado",
+              "displayName": "email_enviado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "threadId",
+              "displayName": "threadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "labelIds",
+              "displayName": "labelIds",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "2d075be5-d77b-4ba7-99dd-d9fac1e35d5c",
+      "name": "Log Positivo en Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "foRFbvYFQUFwUkq9",
+          "name": "Google Sheets account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Datos": {
+      "main": [
+        [
+          {
+            "node": "Tweet no vacío?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tweet no vacío?": {
+      "main": [
+        [
+          {
+            "node": "LLM 1 — Clasificador (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM 1 — Clasificador (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Parsear Clasificación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Clasificación": {
+      "main": [
+        [
+          {
+            "node": "¿Es NEGATIVO?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es NEGATIVO?": {
+      "main": [
+        [
+          {
+            "node": "LLM 2A — Analizador NEGATIVO (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LLM 2B — Analizador POSITIVO (Gemini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM 2A — Analizador NEGATIVO (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Parsear Análisis NEGATIVO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM 2B — Analizador POSITIVO (Gemini)": {
+      "main": [
+        [
+          {
+            "node": "Parsear Análisis POSITIVO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Análisis NEGATIVO": {
+      "main": [
+        [
+          {
+            "node": "Email Alerta NEGATIVO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Análisis POSITIVO": {
+      "main": [
+        [
+          {
+            "node": "Email Notif POSITIVO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Alerta NEGATIVO": {
+      "main": [
+        [
+          {
+            "node": "Log Negativo en Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Notif POSITIVO": {
+      "main": [
+        [
+          {
+            "node": "Log Positivo en Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "8e08aac7-b65e-4bc5-9fb8-5e866030145b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8a4a1d691328bb1d2a46d62246b04bc6852d1a961de764517ef509b9f4c5ea02"
+  },
+  "id": "5eVVZDuW3mte2TqW5_3G_",
+  "tags": []
+}
