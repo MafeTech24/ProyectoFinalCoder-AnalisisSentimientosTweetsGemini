@@ -15,14 +15,14 @@
           "value": "1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs",
           "mode": "list",
           "cachedResultName": "Tweets",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/TU_GOOGLE_SHEET_ID_AQUI/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": "gid=0",
           "mode": "list",
           "cachedResultName": "Tweets",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs/edit#gid=0"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/TU_GOOGLE_SHEET_ID_AQUI/edit#gid=0"
         },
         "includeInOutput": "both",
         "options": {}
@@ -112,7 +112,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyAeKjbzBKtEZFMEzezkijK307Z0SSjgs70",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=TU_GEMINI_API_KEY_AQUI",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -184,7 +184,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyAeKjbzBKtEZFMEzezkijK307Z0SSjgs70",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=TU_GEMINI_API_KEY_AQUI",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -208,7 +208,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=AIzaSyAeKjbzBKtEZFMEzezkijK307Z0SSjgs70",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=TU_GEMINI_API_KEY_AQUI",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -353,7 +353,7 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "=https://docs.google.com/spreadsheets/d/1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs/edit?gid=164626405#gid=164626405",
+          "value": "=https://docs.google.com/spreadsheets/d/TU_GOOGLE_SHEET_ID_AQUI/edit?gid=164626405#gid=164626405",
           "mode": "url"
         },
         "sheetName": {
@@ -361,7 +361,7 @@
           "value": 164626405,
           "mode": "list",
           "cachedResultName": "Log_Resultados",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Kn5BgUv4AqoEX-FXMrMWXv_8i18ojOzw6tQOQ5JWqbs/edit#gid=164626405"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/TU_GOOGLE_SHEET_ID_AQUI/edit#gid=164626405"
         },
         "columns": {
           "mappingMode": "defineBelow",
