@@ -1,6 +1,6 @@
 # 🤖 Análisis Automatizado de Sentimiento de Tweets
 ## Proyecto Final — Automation IA · Coderhouse
-### MafeTech — María Fernanda Moreno
+### María Fernanda Moreno
 
 ---
 
