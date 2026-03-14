@@ -1,0 +1,133 @@
+================================================================
+PROMPTS UTILIZADOS EN CADA NODO LLM
+Proyecto Final — Análisis de Sentimiento de Tweets
+MafeTech — Coderhouse Automation IA
+Modelo: gemini-2.5-flash (Google AI Studio)
+================================================================
+
+----------------------------------------------------------------
+NODO: LLM 1 — Clasificador de Sentimiento
+Modelo: gemini-2.5-flash
+Temperatura: 0 (máxima consistencia)
+Max tokens: 500
+----------------------------------------------------------------
+
+PROMPT (campo "text" dentro del body JSON):
+
+"Eres un clasificador de sentimiento para tweets sobre experiencias
+de compra. Analiza cuidadosamente el texto y clasifica:
+- POSITIVO: experiencias buenas, satisfacción, elogios, recomendaciones
+- NEGATIVO: quejas, problemas, insatisfacción, malas experiencias
+- NEUTRAL: comentarios sin carga emocional clara
+
+Responde ÚNICAMENTE con este JSON sin texto extra:
+{"sentiment":"POSITIVO","score":0.95}
+
+Tweet a clasificar: {{ $json.tweet_texto }}"
+
+FUNDAMENTO:
+- Temperatura 0: garantiza respuestas deterministas y consistentes.
+- Definiciones explícitas de cada categoría: evita ambigüedad en el
+  modelo y mejora la precisión de clasificación.
+- Formato JSON estricto: permite parseo directo sin procesamiento
+  adicional en el nodo Code siguiente.
+- maxOutputTokens 500: necesario porque gemini-2.5-flash usa tokens
+  internos de "pensamiento" (~250 tokens) antes de responder.
+
+LIMITACIONES Y SESGOS CONOCIDOS:
+- El modelo puede tener dificultades con sarcasmo o ironía.
+- Tweets muy cortos o con solo emojis pueden generar scores bajos.
+- Slang regional puede afectar la precisión de clasificación.
+- Se implementa fallback en el nodo Code: si el JSON no parsea,
+  se buscan keywords (NEGATIVO/POSITIVO) en texto plano.
+
+----------------------------------------------------------------
+NODO: LLM 2A — Analizador NEGATIVO
+Modelo: gemini-2.5-flash
+Temperatura: 0.3
+Max tokens: 2000
+----------------------------------------------------------------
+
+PROMPT (campo "text" dentro del body JSON):
+
+"Responde SOLO con JSON válido, sin explicaciones:
+{"summary":"resumen breve","reasons":["razon1","razon2"],
+"urgency":"ALTA","draft_response":"respuesta corta"}
+
+Tweet negativo: {{ $json.tweet_texto }}"
+
+FUNDAMENTO:
+- Temperatura 0.3: permite cierta variabilidad para generar texto
+  más natural en el resumen y la respuesta sugerida.
+- Prompt corto y directo: reduce el riesgo de que el modelo genere
+  texto antes del JSON.
+- maxOutputTokens 2000: gemini-2.5-flash usa ~900 tokens internos
+  para pensar; 2000 garantiza espacio suficiente para la respuesta.
+- urgency con valores acotados (ALTA/MEDIA/BAJA): facilita la
+  priorización por el equipo humano de Community Management.
+- draft_response: respuesta sugerida lista para usar por el CM,
+  empática y orientada a resolver el problema.
+
+LIMITACIONES Y SESGOS CONOCIDOS:
+- El modelo puede sobreestimar la urgencia ante lenguaje fuerte
+  de bajo impacto real.
+- La draft_response puede ser genérica en casos muy específicos.
+- Si el tweet tiene contexto implícito (conversación previa), el
+  modelo solo analiza el texto proporcionado.
+- Se implementa try/catch con valores de fallback en el nodo Code.
+
+----------------------------------------------------------------
+NODO: LLM 2B — Analizador POSITIVO
+Modelo: gemini-2.5-flash
+Temperatura: 0.4
+Max tokens: 2000
+----------------------------------------------------------------
+
+PROMPT (campo "text" dentro del body JSON):
+
+"Responde SOLO con JSON válido, sin explicaciones:
+{"summary":"resumen breve","highlights":["punto1","punto2"],
+"draft_response":"respuesta corta","action":"accion"}
+
+Tweet positivo: {{ $json.tweet_texto }}"
+
+FUNDAMENTO:
+- Temperatura 0.4: mayor variabilidad para generar respuestas de
+  agradecimiento más personalizadas y auténticas.
+- Campo action abierto: da flexibilidad al CM para entender el
+  contexto estratégico del tweet positivo (amplificar, guardar
+  como testimonio, responder, etc.).
+- Este nodo implementa el punto extra del proyecto: análisis y
+  acción sugerida para tweets positivos, no solo negativos.
+- maxOutputTokens 2000: mismo fundamento que LLM 2A.
+
+LIMITACIONES Y SESGOS CONOCIDOS:
+- El modelo puede identificar como "testimonio" tweets que son
+  comentarios casuales de bajo alcance real.
+- La draft_response puede resultar demasiado entusiasta en
+  algunos contextos de marca.
+- Se implementa try/catch con valores de fallback en el nodo Code.
+
+================================================================
+NOTAS GENERALES
+================================================================
+
+1. EXTRACCIÓN DE JSON: Todos los nodos Code posteriores a los LLM
+   usan la siguiente estrategia de parseo robusta:
+   - Limpiar markdown fences (```json ... ```)
+   - Extraer objeto JSON con regex: cleaned.match(/\{[\s\S]*\}/)
+   - try/catch con valores de fallback predefinidos
+
+2. MODELO UTILIZADO: gemini-2.5-flash fue elegido por ser el
+   modelo disponible en el plan gratuito de Google AI Studio
+   al momento de desarrollo del proyecto (marzo 2026).
+
+3. AUTENTICACIÓN: La API key de Gemini se pasa como query
+   parameter en la URL del HTTP Request. No se usa credencial
+   de n8n para este servicio.
+
+4. ALTERNATIVA: Si se reemplaza gemini-2.5-flash por otro modelo
+   (OpenAI, Anthropic, etc.), los prompts son compatibles. Solo
+   cambia el endpoint y el formato de la respuesta de la API.
+
+================================================================
