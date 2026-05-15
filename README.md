@@ -66,7 +66,7 @@ Sistema de automatización completo en n8n que monitorea una hoja de Google Shee
 
 - n8n v1.x o superior (local Docker o cloud)
 - Cuenta de Google con acceso a Google Sheets y Gmail
-- API Key de Google Gemini (https://aistudio.google.com/apikey)
+- API Key de Google Gemini 
 
 ---
 
